@@ -70,3 +70,37 @@ test("live source line names CoinGecko Onchain API (Solana) + fetch time", () =>
                       { kind: "live", fetchedAt: "2026-12-12T07:07:56Z" });
   assert.match(m.md, /Data: CoinGecko Onchain API \(Solana\) · fetched 2026-12-12T07:07:56Z/);
 });
+
+test("verified live snapshot reproduces the MOONCAT withheld verdict", () => {
+  const { SNAPSHOT } = require("../app.js");
+  const m = buildMemo(structuredClone(SNAPSHOT.data),
+                      { kind: "snapshot", fetchedAt: SNAPSHOT.fetchedAt });
+  assert.equal(m.verdict.state, "withheld");
+  assert.equal(m.analysis.coreKnown, 7);
+  assert.deepEqual(m.analysis.unknowns,
+                   ["verified market cap", "honeypot check", "locked-liquidity %"]);
+  assert.equal(m.analysis.flags.filter(f => f.level === "high").length, 6);
+  assert.equal(m.analysis.flags.filter(f => f.level === "medium").length, 2);
+  assert.match(m.md, /Verified live snapshot/);
+  assert.doesNotMatch(m.md, /FICTIONAL/);
+});
+
+test("JSON report is structured and agent-consumable", () => {
+  const m = buildMemo(structuredClone(SAMPLES[1].data), { kind: "sample" });
+  const j = JSON.parse(JSON.stringify(m.json));
+  assert.equal(j.schema, "long-tail-lens/memo@1");
+  assert.equal(j.verdict.state, "withheld");
+  assert.equal(j.source.fictional, true);
+  assert.ok(Array.isArray(j.flags) && Array.isArray(j.agentLog));
+  assert.equal(j.agentTrace.at(-1).label, "HOLD — Verdict Withheld");
+  assert.ok(j.coreFields.unknowns.length >= 3);
+});
+
+test("agent trace shows branch triggers, not just a fixed pipeline", () => {
+  const thin = buildMemo(structuredClone(SAMPLES[1].data), { kind: "sample" });
+  assert.ok(thin.trace.some(s => s.label === "Concentration Triggered"));
+  assert.ok(thin.trace.some(s => s.label === "Deep Check"));
+  const healthy = buildMemo(structuredClone(SAMPLES[0].data), { kind: "sample" });
+  assert.ok(healthy.trace.some(s => s.label === "Holder Check Closed"));
+  assert.match(healthy.trace.at(-1).label, /^Verdict/);
+});
