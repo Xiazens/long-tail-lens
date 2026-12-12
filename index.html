@@ -31,6 +31,10 @@
   <section class="panel" aria-labelledby="run-heading">
     <h2 id="run-heading">1 · Choose a token</h2>
     <div class="samples" id="samples" role="group" aria-label="Sample tokens"></div>
+    <div class="samples snapshot-row" id="snapshot" role="group" aria-label="Verified live snapshot"></div>
+    <p class="hint">Samples A–C are <b>fictional fixtures</b>. The snapshot is <b>real on-chain
+    data</b> (MOONCAT, fetched 2026-12-12T07:09Z) frozen at fetch time — a genuine long-tail
+    result, verdict withheld, explorable with no API key.</p>
 
     <form id="lookupForm" class="lookup">
       <label for="query">Solana token mint address, or a name / symbol to search</label>
@@ -45,13 +49,16 @@
     <details class="keybox">
       <summary>CoinGecko API key (optional, for live data)</summary>
       <div class="key-row">
-        <input id="apiKey" type="password" autocomplete="off" placeholder="Paste Analyst API key — kept in this tab's session only">
+        <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste Analyst API key — kept in this tab's session only">
         <button type="button" id="clearKey" class="ghost">Clear</button>
       </div>
-      <p class="hint">The key is never written into the code or sent anywhere except
-      <code>pro-api.coingecko.com</code> as the <code>x-cg-pro-api-key</code> header.
-      It lives in <code>sessionStorage</code> for this tab only. For a public deployment,
-      proxy requests server-side instead of exposing a key in the browser.</p>
+      <p class="hint">Bring your own key (BYOK): it is never written into the code, never put in
+      the URL, and sent nowhere except <code>pro-api.coingecko.com</code> as the
+      <code>x-cg-pro-api-key</code> header. It lives in <code>sessionStorage</code> for this tab
+      only and is cleared with the tab. There is deliberately no server proxy holding a shared
+      key — that would invite abuse; CoinGecko's CORS preflight
+      (<code>access-control-allow-origin: *</code>, header allowed) lets the browser call the API
+      directly with your key.</p>
     </details>
 
     <ol class="steps" id="steps" aria-live="polite">
@@ -63,6 +70,15 @@
       <li data-step="draft">Draft memo</li>
     </ol>
     <p class="status" id="status" role="status"></p>
+    <div class="error-panel" id="errorPanel" hidden role="alert">
+      <b>Live lookup failed.</b>
+      <p id="errorMessage"></p>
+      <p class="hint">No blank screen, no fake numbers: switch to data that needs no key —</p>
+      <div class="actions">
+        <button type="button" id="errorSnapshotBtn">View verified live snapshot (MOONCAT)</button>
+        <button type="button" id="errorSampleBtn" class="ghost">Run Sample B (fictional, withheld)</button>
+      </div>
+    </div>
   </section>
 
   <section class="panel memo-panel" id="memoPanel" hidden aria-labelledby="memo-heading">
@@ -73,9 +89,11 @@
       </div>
       <div class="actions">
         <button type="button" id="copyBtn" class="ghost">Copy Markdown</button>
+        <button type="button" id="copyJsonBtn" class="ghost">Copy JSON</button>
         <button type="button" id="downloadBtn" class="ghost">Download .md</button>
       </div>
     </div>
+    <div class="agent-trace" id="agentTrace" aria-label="Agent trace"></div>
     <div id="memoBody"></div>
   </section>
 

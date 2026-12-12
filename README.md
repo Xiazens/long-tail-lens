@@ -1,17 +1,23 @@
 # Long Tail Lens — Token Due-Diligence Memo Agent
-
 > AI agent that produces token due-diligence memos using CoinGecko on-chain data.
+- **Live Demo:** https://xiazens.github.io/long-tail-lens/ (no key needed)
+- **Demo video (3 min):** TODO — link added at submission
+- **Try it key-less:** Samples A–C (fictional) + **Verified Live Snapshot** (real MOONCAT data, fetched 2026-12-12T07:09Z, verdict withheld)
+- **Live mode:** bring your own CoinGecko Analyst key (BYOK, tab session only) — browser calls the API directly, no proxy
+- **APIs used:** `GET /onchain/search/pools` · `GET /onchain/networks/solana/tokens/{address}?include=top_pools` · `GET /onchain/networks/solana/tokens/{address}/info`
+- **Read-only, NFA:** no trading, no wallet connection, no buy/sell calls — evidence, flags, open questions. Not financial advice.
 
 Built for the **CoinGecko API × Superteam “Long Tail”** hackathon (AI Agents track).
-Read-only research tooling for Solana's long tail: no trading, no wallet connection,
-no buy/sell calls — evidence, risk flags, and open questions.
-
 **Not a safety-score screener.** Screeners always output a number. This agent
-branches on what it finds, explains each branch in an investigation log, and —
-when the data is too thin to support a conclusion — **withholds its verdict**,
-shows exactly which fields are missing, and lists what would unblock one.
+branches on what it finds, explains each branch in an Agent Trace + investigation
+log, and — when the data is too thin to support a conclusion — **withholds its
+verdict**, shows exactly which fields are missing, and lists what would unblock one.
+Memos export as Markdown or structured JSON (`long-tail-lens/memo@1`) for other agents.
 
-<!-- TODO: add screenshots before submission (memo with verdict withheld, agent log).
+<!-- TODO screenshots before submission: docs/screenshot-issued.png (Sample A),
+     docs/screenshot-withheld.png (Sample B HOLD), docs/screenshot-snapshot.png
+     (Verified Live Snapshot). Deep links ?sample=sample-healthy / ?sample=sample-thin /
+     ?snapshot=mooncat auto-run each view for capture.
      ![Long Tail Lens — verdict withheld](docs/screenshot-withheld.png) -->
 
 ## The problem
@@ -44,7 +50,7 @@ Paste a token mint (or search by name/symbol). The agent:
    mint/freeze authority, honeypot flag, developer holding, low GT Score, …).
 6. **Issues — or withholds — a verdict**, then drafts the memo: summary, agent
    investigation log, key metrics, risk flags, next checks, disclaimer.
-   Copy or download as Markdown.
+   Copy as Markdown, copy as structured JSON for other agents, or download `.md`.
 
 ### The verdict-withheld rule
 
@@ -100,15 +106,22 @@ python3 -m http.server 8000
   A “Harbor” (verdict issued, Low), B “Moonkit” (**verdict withheld** — numbers
   exist but core fields are unknown), C “Quarry” (verdict issued, Moderate, with
   an explicit caveat). Samples are labelled fictional in the UI and in every memo.
+  Plus the **Verified Live Snapshot**: real MOONCAT on-chain data fetched
+  2026-12-12T07:09Z (see `examples/live-memo-snapshot.md`), frozen at fetch time
+  and clearly distinguished from the fictional samples — a genuine long-tail
+  result with the verdict withheld, no key required.
 - **With a key:** paste your own CoinGecko Analyst API key in the UI, then enter
   any Solana mint or search term for a live memo. The key is kept in the tab's
   `sessionStorage` only and sent solely to `pro-api.coingecko.com` as the
   `x-cg-pro-api-key` header.
-- **Tests:** `node --test tests/logic.test.js` (7 tests, no network, no key) —
+- **Tests:** `node --test tests/logic.test.js` (10 tests, no network, no key) —
   including “unknown never becomes safe” and the branching behaviour.
-- **Key handling:** see [`.env.example`](.env.example) for the server-side proxy
-  deployment shape. **Never commit a real key** — not to this repo, not to an
-  issue, screenshot, or demo video. `.env` is git-ignored.
+- **Key handling:** BYOK only — the key field is `type="password"`,
+  `autocomplete="off"`, kept in the tab's `sessionStorage`, never placed in the
+  URL, and sent only to `pro-api.coingecko.com`. **Never commit a real key** —
+  not to this repo, not to an issue, screenshot, or demo video. `.env` is
+  git-ignored; [`.env.example`](.env.example) is a placeholder for local tooling
+  only, the static demo does not read it.
 
 Live end-to-end verification against a real long-tail token (fields, thresholds,
 fetch time, and the generated memo) is recorded in
@@ -116,14 +129,18 @@ fetch time, and the generated memo) is recorded in
 
 ## Limitations & safety
 
-- **Browser key exposure:** entering an API key in a web page is fine for a local
-  demo, not for production. A public deployment should proxy CoinGecko requests
-  through a small serverless function and keep the key server-side.
-- **CORS / plan gating:** live calls depend on CoinGecko allowing browser-origin
-  requests for the key's plan; if blocked, the same code works unchanged behind a
-  proxy. (The data pipeline was verified end-to-end against live CoinGecko
-  responses — see `VERIFICATION.md` — through a local helper using the same
-  endpoints and the app's own memo code.)
+- **BYOK by design, no proxy:** live mode uses the visitor's own key, entered in
+  the browser and sent directly to CoinGecko. We deliberately do **not** run a
+  server proxy holding a shared key — a public proxy key would be abused and
+  revoked. Your key stays in your tab's `sessionStorage`; treat any key you
+  paste into any web page as exposed to that page and rotate it if in doubt.
+- **CORS verified:** CoinGecko's CORS preflight was measured live —
+  `access-control-allow-origin: *` with `x-cg-pro-api-key` in
+  `access-control-allow-headers` — so browser `fetch` live mode works without a
+  proxy. If a live call still fails (401/429/timeout/network), the UI explains
+  the cause and offers the verified snapshot / sample mode instead of a blank
+  screen. The data pipeline was also verified end-to-end against live CoinGecko
+  responses — see `VERIFICATION.md`.
 - **Data caveats:** holder distribution includes CEX/treasury wallets; GT Score is a
   composite signal, not an audit; pool price-change/txn stats describe the top pool,
   not every venue. Sample fixtures are fictional and labelled as such.
@@ -132,7 +149,8 @@ fetch time, and the generated memo) is recorded in
 
 ## Roadmap
 
-- Serverless proxy + hosted live demo with rate limiting and response caching.
+- Optional self-hosted proxy template for teams that want shared-key live mode
+  behind their own rate limiting (never a public shared key).
 - Watchlist mode: re-run memos on a schedule and diff what changed
   (liquidity pulled, holders concentrating, authority changes).
 - Analyst-plan extras: top holders / top traders endpoints, pool OHLCV sparklines,
@@ -148,8 +166,10 @@ fetch time, and the generated memo) is recorded in
   (HTML + Markdown), copy/download
 - `tests/logic.test.js` — branching / verdict-withheld logic tests
 - `VERIFICATION.md` — live verification record (token, fields, thresholds, time)
-- `examples/live-memo-snapshot.md` — memo generated from live data (snapshot)
-- `.env.example` — key template for a server-side proxy (placeholder only)
+- `examples/live-memo-snapshot.md` — memo generated from live data (snapshot;
+  also embedded in the app as the Verified Live Snapshot)
+- `docs/screenshot-*.png` — TODO: UI screenshots (verdict issued / withheld / snapshot)
+- `.env.example` — key placeholder for local tooling only (demo does not read it)
 - `DEMO_SCRIPT.md` — 3-minute demo video outline
 
 ## Sources

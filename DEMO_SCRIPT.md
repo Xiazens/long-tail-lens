@@ -1,77 +1,73 @@
-# Demo video script outline (3 minutes)
+# Demo video script (3 minutes)
 
-Format: screen recording with voiceover. Keep the browser at 125% zoom, dark UI.
-Pre-stage: app open locally, API key ready to paste (never show the key on screen —
-paste from clipboard with the field masked, or pre-fill before recording).
+Format: screen recording with voiceover, live demo at
+https://xiazens.github.io/long-tail-lens/ (125% zoom, dark UI).
 
-**Story arc:** most tools always give you a score. This one shows its work — and
-when the numbers exist but the evidence doesn't, it refuses to conclude. The
-withheld verdict is the hero moment, not an error state.
+**Key safety — non-negotiable:** the API key must never appear on screen.
+Pre-fill it before recording (field is masked, `type="password"`), or paste from
+clipboard off-camera. No notifications, no personal tabs/bookmarks in frame.
+If the live call fails on camera, do not panic-edit: the error panel explaining
+the cause and offering the verified snapshot is itself a feature — use it.
 
-## 0:00–0:25 — The problem
-- Show a GeckoTerminal-style pool list / a hype post (generic, no real token shilling).
+**Story arc:** most tools always give you a score. This one shows its work —
+and when the numbers exist but the evidence doesn't, it refuses to conclude.
+
+## 0:00–0:30 — The problem
+- Show the hero + a generic pool list (no real-token shilling).
 - VO: “Thousands of Solana tokens trade only in DEX pools. Screeners will happily
   score any of them. But a score built on missing data is worse than no score —
-  it looks like knowledge. Long Tail Lens is a read-only due-diligence agent that
-  shows its evidence, and knows when it doesn't have enough.”
+  it looks like knowledge. Long Tail Lens is a read-only due-diligence agent
+  that shows its evidence, and knows when it doesn't have enough.”
 
-## 0:25–0:55 — Numbers exist, verdict withheld (Sample B)
-- Click **Sample B “Moonkit”** (fictional). Let the steps light up, including
-  **Decide next checks (branch)**.
-- Land on the memo headline: **“Verdict withheld — insufficient data to conclude.”**
-  Point at the source line (FICTIONAL sample fixture) and the unknown-fields list:
-  market cap, mint authority, freeze authority, honeypot, locked liquidity.
-- VO: “Plenty of numbers here — price, volume, holders. But five core fields are
-  unknown, so the agent withholds its verdict instead of dressing thin data up as
-  a score. Unknown never counts as safe.”
-
-## 0:55–1:30 — The agent log: why it checked more, and where it stopped
-- Scroll the **Agent investigation log** on Sample B: deepened holder check
-  (concentration *observed*, wallet identity *unconfirmed* — two separate facts),
-  escalated token-control verification, locked-liquidity unverifiable, verdict
-  withheld. Each step carries its reason.
-- VO: “It branches on what it finds, and every branch explains itself. Holder
-  concentration is observed; who those wallets are is unconfirmed. Those are
-  different facts, and the memo keeps them apart.”
-
-## 1:30–1:55 — Contrast: when data is complete, it does conclude (Sample A)
-- Click **Sample A “Harbor”** (fictional). Verdict issued: Low attention.
-  Point at the log's closing line: no further lookups triggered — and why.
-- VO: “Same agent, complete data: verdict issued, investigation closed, no extra
-  lookups. Withholding isn't caution theatre — it's a data-completeness gate:
-  three or more unknown core fields, no verdict.”
-
-## 1:55–2:35 — Live CoinGecko data, same behaviour
-- Paste the Analyst key (masked), enter a real long-tail Solana mint
-  (pre-tested beforehand; avoid anything that looks like a promotion).
-- Show the live memo: source line “Data: CoinGecko Onchain API (Solana)” with
-  fetch time; highlight the endpoints behind it —
-  `/onchain/search/pools`,
+## 0:30–1:30 — Live run + the agent branches
+- Key already set (masked, never shown). Enter a pre-tested real long-tail
+  Solana mint and run. Narrate the **Agent Trace** lighting up:
+  Fetch → Cross-check → Concentration Triggered → Deep Check → Verdict/HOLD.
+- Point at the investigation log: each branch carries its reason. Holder
+  concentration *observed* vs. wallet identity *unconfirmed* are two separate
+  facts, and the memo keeps them apart.
+- Show the source line: “Data: CoinGecko Onchain API (Solana)” + fetch time,
+  and name the three endpoints behind it (`/onchain/search/pools`,
   `/onchain/networks/solana/tokens/{address}?include=top_pools`,
-  `/onchain/networks/solana/tokens/{address}/info`
-  (price/liquidity/volume; GT Score, holders, mint/freeze authority).
-- If the live token also withholds, say so proudly; if it issues, point at the
-  caveats list. Either outcome demonstrates the gate.
-- VO: “Live mode pulls CoinGecko on-chain data and runs the identical branching
-  and verdict gate. What would unblock a verdict is listed as concrete next
-  checks — that's the work product.”
+  `/onchain/networks/solana/tokens/{address}/info`).
+- VO: “It doesn't run one fixed checklist. What it finds decides what it checks
+  next — and every branch explains itself.”
 
-## 2:35–2:50 — The memo is the product
-- Click **Copy Markdown**, paste into a notes app / GitHub issue preview.
-  The agent log and source line travel with the memo.
-- VO: “A portable research memo your team can file, share, or diff tomorrow.
+## 1:30–2:15 — The HOLD: numbers exist, verdict withheld
+- Click **Verified Live Snapshot · MOONCAT** (real data, fetched
+  2026-12-12T07:09Z — say explicitly this is real, not a fictional sample).
+- Land on **“HOLD — Verdict Withheld”** in the trace and the memo headline.
+  Point at the unknown core fields (verified market cap, honeypot check,
+  locked-liquidity %) and the “What would unblock a verdict” list.
+- Contrast in one breath with Sample A “Harbor” (fictional): complete data →
+  verdict issued, investigation closed, no extra lookups.
+- VO: “Plenty of numbers here. But three core fields are unknown, so the agent
+  withholds its verdict instead of dressing thin data up as a score. Unknown
+  never counts as safe. Withholding isn't caution theatre — it's a
+  data-completeness gate.”
+
+## 2:15–2:50 — Architecture in 35 seconds
+- Show README top (demo URL, APIs) and click **Copy JSON**, paste briefly:
+  structured `long-tail-lens/memo@1` another agent can consume. Mention
+  **Copy Markdown** for humans/teams.
+- VO: “Static site, no build step. Live mode is bring-your-own-key: your key
+  stays in your tab's session and the browser calls CoinGecko directly — CORS
+  preflight verified, no server proxy holding a shared key to abuse. No key?
+  Fictional samples and the verified live snapshot run the full pipeline.
   Read-only by design: no wallet, no trading, no buy/sell calls.”
 
 ## 2:50–3:00 — Close
 - Back to hero. VO: “Long Tail Lens: due-diligence memos for the tokens nobody
   lists — and the honesty to say ‘not enough data’ when that's the truth.
   Built on CoinGecko on-chain data for the Long Tail hackathon.”
-- End card: project name, repo URL, demo URL (add once published).
+- End card: project name, https://xiazens.github.io/long-tail-lens/, repo URL.
 
 ## Recording checklist
-- [ ] Key never visible; notifications off; no personal tabs/bookmarks in frame
-- [ ] Live token pre-tested with the real key right before recording
-- [ ] Sample B still reads “verdict withheld” and its pool age as “brand new”
-      (fixture uses relative time)
-- [ ] Fictional-sample labels visible when samples are on screen
-- [ ] Captions on; voiceover script timed to ≤ 3:00
+- [ ] **Key never visible** — pre-filled/masked, clipboard paste off-camera,
+      notifications off, no personal tabs/bookmarks
+- [ ] Live token pre-tested with the real key right before recording;
+      snapshot fallback rehearsed if the live call fails
+- [ ] Fictional-sample labels visible for Samples A–C; snapshot called out as
+      real data with its fetch time
+- [ ] Agent Trace + HOLD headline readable at 125% zoom
+- [ ] Captions on; voiceover timed to ≤ 3:00

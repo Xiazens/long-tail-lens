@@ -68,3 +68,23 @@ footer{max-width:980px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
 .agent-log{margin:6px 0;padding-left:20px}
 .agent-log li{margin:5px 0;color:var(--muted);font-size:14.5px}
 .agent-log b{color:var(--text)}
+
+/* Verified snapshot card: visually distinct from fictional samples */
+.snapshot-row{grid-template-columns:1fr;margin-bottom:6px}
+.snapshot-card{border-color:var(--accent2);background:linear-gradient(180deg,#10202e,var(--panel2))}
+.snapshot-card:hover{border-color:var(--accent)}
+.tag-live{color:var(--accent2);border-color:var(--accent2)!important}
+/* Agent Trace header */
+.agent-trace{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:var(--panel2);
+  border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:4px 0 6px}
+.trace-title{font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-right:2px}
+.trace-step{font-size:12.5px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted)}
+.trace-done{color:var(--accent);border-color:var(--accent)}
+.trace-warn{color:var(--warn);border-color:var(--warn)}
+.trace-hold{color:#1a1205;background:var(--warn);border-color:var(--warn);font-weight:800}
+.trace-arrow{color:var(--muted)}
+/* Live-error fallback panel */
+.error-panel{border:1px solid var(--warn);background:#1d1808;border-radius:12px;padding:14px 16px;margin-top:14px}
+.error-panel b{color:var(--warn)}
+.error-panel p{margin:6px 0}
+.error-panel .actions{margin-top:10px;flex-wrap:wrap}

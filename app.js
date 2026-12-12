@@ -74,6 +74,32 @@ const SAMPLES = [
   }
 ];
 
+/* ---------- Verified live snapshot (REAL on-chain data, point in time) ----------
+   Reconstructed from examples/live-memo-snapshot.md: MOONCAT data fetched from
+   the CoinGecko Onchain API (Solana) at 2026-12-12T07:09:00.946Z and run through
+   this app's own buildMemo(). Not fictional — but frozen at fetch time; values
+   will have moved since. Lets anyone see a real long-tail result with no key. */
+const SNAPSHOT = {
+  id: "snapshot-mooncat",
+  label: "Verified Live Snapshot · MOONCAT",
+  blurb: "Real on-chain data fetched 2026-12-12T07:09Z. Numbers existed, core fields were missing.",
+  tag: "Real data · verdict WITHHELD at fetch time",
+  fetchedAt: "2026-12-12T07:09:00.946Z",
+  data: {
+    name: "MOONCAT", symbol: "MOONCAT", address: "kBikgzT3saNmJ7fm4zFNEd194z2GDEezZdDZTMHnSbt",
+    priceUsd: 0.0000644, marketCapUsd: null, fdvUsd: 64_400,
+    liquidityUsd: 9_100, volume24hUsd: 79_800,
+    priceChange: { h1: 0.0, h6: 0.0, h24: 66.0 },
+    txns24h: { buys: 446, sells: 813, buyers: null, sellers: null },
+    topPool: { name: "MOONCAT / SOL", address: null,
+               reserveUsd: 18_800, createdAt: "2026-12-11T13:09:00Z", lockedLiquidityPct: null },
+    gtScore: 41, gtVerified: false, holders: 16, top10Pct: 96.9,
+    mintAuthority: "no", freezeAuthority: "no", isHoneypot: "unknown", devHoldingPct: 15.4,
+    websites: [], twitter: null,
+    description: "Verified live snapshot of real CoinGecko on-chain data (see examples/live-memo-snapshot.md)."
+  }
+};
+
 /* ---------- Helpers ---------- */
 const $ = (s) => document.querySelector(s);
 const num = (v) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
@@ -104,7 +130,7 @@ function setStep(name) {
 function setStatus(msg) { $("#status").textContent = msg || ""; }
 
 /* ---------- Risk rules ---------- */
-function analyze(t) {
+function analyze(t, referenceTime) {
   const flags = [], verify = [];
   const add = (level, title, detail) => flags.push({ level, title, detail });
 
@@ -179,7 +205,7 @@ function analyze(t) {
     `Developer wallet holds ${fmtPct(t.devHoldingPct)} of supply — look for vesting/lock evidence.`);
 
   if (t.topPool && t.topPool.createdAt) {
-    const ageDays = (Date.now() - Date.parse(t.topPool.createdAt)) / 86400e3;
+    const ageDays = ((referenceTime ? Date.parse(referenceTime) : Date.now()) - Date.parse(t.topPool.createdAt)) / 86400e3;
     if (ageDays < 1) add("high", "Pool is brand new", `Top pool was created ${Math.max(ageDays * 24, 0).toFixed(0)}h ago — no track record, rug window is wide open.`);
     else if (ageDays < 7) add("medium", "Young pool", `Top pool is ${ageDays.toFixed(1)} days old; liquidity behaviour is unproven.`);
   }
@@ -295,14 +321,36 @@ function investigate(t, a) {
                 reasons: a.unknowns.map(u => `Caveat — unknown: ${u}`),
                 nextChecks };
   }
-  return { log, verdict };
+  // Compact trace for the UI header: Fetch -> branch triggers -> Verdict/HOLD.
+  const trace = [
+    { label: "Fetch", state: "done" },
+    { label: "Cross-check", state: "done" },
+    t.top10Pct !== null && t.top10Pct > 35
+      ? { label: "Concentration Triggered", state: "warn" }
+      : t.top10Pct === null
+        ? { label: "Concentration Unknown", state: "warn" }
+        : { label: "Holder Check Closed", state: "done" },
+    (ctlUnknown.length || (t.topPool && (t.topPool.lockedLiquidityPct === null ||
+        t.topPool.lockedLiquidityPct === undefined)))
+      ? { label: "Deep Check", state: "warn" }
+      : { label: "Controls Closed", state: "done" },
+    verdict.state === "withheld"
+      ? { label: "HOLD — Verdict Withheld", state: "hold" }
+      : { label: `Verdict · ${a.attention}`, state: "done" }
+  ];
+  return { log, verdict, trace };
 }
 
 /* ---------- Memo rendering ---------- */
-let currentMemoMarkdown = "", currentSymbol = "token";
+let currentMemoMarkdown = "", currentMemoJson = "", currentSymbol = "token";
 
 function sourceLine(source, generatedAt) {
   // source: { kind: "live" | "sample", fetchedAt?: ISO string }
+  if (source && source.kind === "snapshot")
+    return `Data: Verified live snapshot · CoinGecko Onchain API (Solana) · fetched ${source.fetchedAt} · ` +
+           `real on-chain data, frozen at fetch time (values will have moved since) · ` +
+           `endpoints /onchain/search/pools, /onchain/networks/solana/tokens/{address}?include=top_pools, ` +
+           `/onchain/networks/solana/tokens/{address}/info`;
   if (source && source.kind === "live")
     return `Data: CoinGecko Onchain API (Solana) · fetched ${source.fetchedAt || generatedAt} · ` +
            `endpoints /onchain/search/pools, /onchain/networks/solana/tokens/{address}?include=top_pools, ` +
@@ -312,7 +360,7 @@ function sourceLine(source, generatedAt) {
 }
 
 function buildMemo(t, source) {
-  const a = analyze(t);
+  const a = analyze(t, source && source.kind === "snapshot" ? source.fetchedAt : undefined);
   const inv = investigate(t, a);
   const generatedAt = new Date().toISOString();
   const src = sourceLine(source, generatedAt);
@@ -403,12 +451,50 @@ function buildMemo(t, source) {
     Research material only — not financial advice, not an investment recommendation, and not a
     guarantee of safety or returns. Long-tail tokens can lose all value; verify independently.</p>`;
 
-  return { html, md, attention: a.attention, verdict: inv.verdict, log: inv.log, analysis: a };
+  // 4. Structured JSON report: same memo, machine-readable for other agents.
+  const json = {
+    schema: "long-tail-lens/memo@1",
+    generatedAt,
+    source: { kind: (source && source.kind) || "sample",
+              provider: "CoinGecko Onchain API (Solana)",
+              fetchedAt: (source && source.fetchedAt) || generatedAt,
+              fictional: !source || source.kind === "sample" },
+    token: { name: t.name, symbol: t.symbol, network: "solana", mint: t.address },
+    verdict: { state: inv.verdict.state, headline: inv.verdict.headline,
+               attention: a.attention, reasons: inv.verdict.reasons,
+               nextChecks: inv.verdict.nextChecks },
+    coreFields: { known: a.coreKnown, total: a.coreTotal, unknowns: a.unknowns },
+    metrics: {
+      priceUsd: t.priceUsd, marketCapUsd: t.marketCapUsd, fdvUsd: t.fdvUsd,
+      liquidityUsd: t.liquidityUsd, volume24hUsd: t.volume24hUsd,
+      liquidityRatioPct: a.liqRatio, volumeChurn: a.churn,
+      priceChangePct: t.priceChange || {}, txns24h: t.txns24h,
+      topPool: t.topPool, gtScore: t.gtScore, gtVerified: t.gtVerified,
+      holders: t.holders, top10Pct: t.top10Pct,
+      mintAuthority: t.mintAuthority, freezeAuthority: t.freezeAuthority,
+      isHoneypot: t.isHoneypot, devHoldingPct: t.devHoldingPct
+    },
+    flags: a.flags,
+    verifyBeforeActing: a.verify,
+    agentTrace: inv.trace,
+    agentLog: inv.log,
+    disclaimer: "Automated research triage from CoinGecko on-chain data and fixed risk rules. " +
+                "Not financial advice, not an investment recommendation, not a guarantee of safety or returns."
+  };
+  return { html, md, json, attention: a.attention, verdict: inv.verdict,
+           log: inv.log, trace: inv.trace, analysis: a };
 }
 
 function showMemo(t, source) {
-  const { html, md } = buildMemo(t, source);
-  currentMemoMarkdown = md; currentSymbol = (t.symbol || "token").toLowerCase();
+  const { html, md, json, trace } = buildMemo(t, source);
+  currentMemoMarkdown = md; currentMemoJson = JSON.stringify(json, null, 2);
+  currentSymbol = (t.symbol || "token").toLowerCase();
+  const traceEl = $("#agentTrace");
+  if (traceEl) traceEl.innerHTML =
+    `<span class="trace-title">Agent Trace</span>` +
+    trace.map((s, i) => (i ? `<span class="trace-arrow">→</span>` : "") +
+      `<span class="trace-step trace-${s.state}">${esc(s.label)}</span>`).join("");
+  const errEl = $("#errorPanel"); if (errEl) errEl.hidden = true;
   $("#memoBody").innerHTML = html;
   $("#memoSource").textContent = sourceLine(source, new Date().toISOString());
   $("#memoPanel").hidden = false;
@@ -417,8 +503,24 @@ function showMemo(t, source) {
 
 /* ---------- Live CoinGecko fetch ---------- */
 async function cgGet(path, key) {
-  const res = await fetch(API_BASE + path, { headers: { "x-cg-pro-api-key": key, "accept": "application/json" } });
-  if (!res.ok) throw new Error(`CoinGecko API ${res.status} on ${path.split("?")[0]} — check the key/plan or try again later.`);
+  const where = path.split("?")[0];
+  let res;
+  try {
+    res = await fetch(API_BASE + path, {
+      headers: { "x-cg-pro-api-key": key, "accept": "application/json" },
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch (err) {
+    if (err.name === "TimeoutError" || err.name === "AbortError")
+      throw new Error(`Live lookup timed out after 15s (${where}). The API may be slow — retry, or explore the snapshot/sample mode below.`);
+    throw new Error(`Live lookup could not reach CoinGecko (${where}) — network error or the browser blocked the request (CORS). ` +
+                    `CoinGecko's CORS preflight allows browser calls with the x-cg-pro-api-key header, so check your connection and retry, or use snapshot/sample mode.`);
+  }
+  if (res.status === 401 || res.status === 403)
+    throw new Error(`CoinGecko rejected the API key (${res.status} on ${where}). Check the key is a valid Analyst-plan key, or use snapshot/sample mode.`);
+  if (res.status === 429)
+    throw new Error(`CoinGecko rate limit hit (429 on ${where}). Wait a minute and retry, or use snapshot/sample mode.`);
+  if (!res.ok) throw new Error(`CoinGecko API error ${res.status} on ${where}. Retry shortly, or use snapshot/sample mode.`);
   return res.json();
 }
 const isMint = (s) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
@@ -498,24 +600,39 @@ function normalizeToken(tokenRes, infoRes, mint) {
 
 /* ---------- UI wiring (browser only) ---------- */
 if (typeof document !== "undefined") {
+async function runFixture(fixture, source, modeLabel) {
+  setStatus(""); $("#modePill").textContent = modeLabel;
+  const errEl = $("#errorPanel"); if (errEl) errEl.hidden = true;
+  setStep("resolve"); await sleep(250);
+  setStep("fetch"); await sleep(350);
+  setStep("check"); await sleep(250);
+  setStep("branch"); await sleep(350);
+  setStep("flag"); await sleep(250);
+  setStep("draft");
+  showMemo(structuredClone(fixture.data), source);
+  setStep("none");
+}
+const runSample = (s) => runFixture(s, { kind: "sample" }, "Sample mode");
+const runSnapshot = () => runFixture(SNAPSHOT,
+  { kind: "snapshot", fetchedAt: SNAPSHOT.fetchedAt }, "Verified snapshot");
+
 const samplesEl = $("#samples");
 SAMPLES.forEach((s) => {
   const btn = document.createElement("button");
   btn.type = "button"; btn.className = "sample";
   btn.innerHTML = `<b>${esc(s.label)}</b><span>${esc(s.blurb)}</span><br><span class="tag">${esc(s.tag)}</span>`;
-  btn.addEventListener("click", async () => {
-    setStatus(""); $("#modePill").textContent = "Sample mode";
-    setStep("resolve"); await sleep(250);
-    setStep("fetch"); await sleep(350);
-    setStep("check"); await sleep(250);
-    setStep("branch"); await sleep(350);
-    setStep("flag"); await sleep(250);
-    setStep("draft");
-    showMemo(structuredClone(s.data), { kind: "sample" });
-    setStep("none");
-  });
+  btn.addEventListener("click", () => runSample(s));
   samplesEl.appendChild(btn);
 });
+const snapshotEl = $("#snapshot");
+if (snapshotEl) {
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "sample snapshot-card";
+  btn.innerHTML = `<b>✓ ${esc(SNAPSHOT.label)}</b><span>${esc(SNAPSHOT.blurb)}</span><br>` +
+                  `<span class="tag tag-live">${esc(SNAPSHOT.tag)}</span>`;
+  btn.addEventListener("click", runSnapshot);
+  snapshotEl.appendChild(btn);
+}
 
 const keyInput = $("#apiKey");
 keyInput.value = sessionStorage.getItem("cg_api_key") || "";
@@ -552,7 +669,15 @@ $("#lookupForm").addEventListener("submit", async (e) => {
     showMemo(t, { kind: "live", fetchedAt });
     setStep("none");
   } catch (err) {
-    setStatus(err.message + " Sample mode still works without a key.");
+    // Never a blank screen: explain the cause and offer key-less fallbacks.
+    setStatus("");
+    const errEl = $("#errorPanel");
+    if (errEl) {
+      $("#errorMessage").textContent = err.message;
+      errEl.hidden = false;
+      errEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else setStatus(err.message);
+    $("#modePill").textContent = "Live lookup failed";
     setStep("resolve");
   } finally { btn.disabled = false; }
 });
@@ -561,6 +686,17 @@ $("#copyBtn").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(currentMemoMarkdown); setStatus("Memo copied as Markdown."); }
   catch { setStatus("Clipboard blocked by the browser — use Download .md instead."); }
 });
+const errSnapshotBtn = $("#errorSnapshotBtn");
+if (errSnapshotBtn) errSnapshotBtn.addEventListener("click", runSnapshot);
+const errSampleBtn = $("#errorSampleBtn");
+if (errSampleBtn) errSampleBtn.addEventListener("click", () => runSample(SAMPLES[1]));
+
+const copyJsonBtn = $("#copyJsonBtn");
+if (copyJsonBtn) copyJsonBtn.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(currentMemoJson); setStatus("Memo copied as JSON (schema long-tail-lens/memo@1)."); }
+  catch { setStatus("Clipboard blocked by the browser — copy the Markdown instead."); }
+});
+
 $("#downloadBtn").addEventListener("click", () => {
   const blob = new Blob([currentMemoMarkdown], { type: "text/markdown" });
   const a = document.createElement("a");
@@ -568,9 +704,17 @@ $("#downloadBtn").addEventListener("click", () => {
   a.download = `due-diligence-${currentSymbol}.md`;
   a.click(); URL.revokeObjectURL(a.href);
 });
+// Deep links for screenshots/demo: ?sample=sample-healthy|sample-thin|sample-mixed
+// or ?snapshot=mooncat. Only fixture ids are read — never a key from the URL.
+const params = new URLSearchParams(location.search);
+if (params.get("snapshot")) runSnapshot();
+else {
+  const wanted = SAMPLES.find((x) => x.id === params.get("sample"));
+  if (wanted) runSample(wanted);
+}
 } /* end browser-only UI wiring */
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { SAMPLES, analyze, investigate, buildMemo, normalizeToken, sourceLine,
+  module.exports = { SAMPLES, SNAPSHOT, analyze, investigate, buildMemo, normalizeToken, sourceLine,
                      WITHHOLD_UNKNOWN_THRESHOLD };
 }
