@@ -14,11 +14,14 @@ log, and — when the data is too thin to support a conclusion — **withholds i
 verdict**, shows exactly which fields are missing, and lists what would unblock one.
 Memos export as Markdown or structured JSON (`long-tail-lens/memo@1`) for other agents.
 
-<!-- TODO screenshots before submission: docs/screenshot-issued.png (Sample A),
-     docs/screenshot-withheld.png (Sample B HOLD), docs/screenshot-snapshot.png
-     (Verified Live Snapshot). Deep links ?sample=sample-healthy / ?sample=sample-thin /
-     ?snapshot=mooncat auto-run each view for capture.
-     ![Long Tail Lens — verdict withheld](docs/screenshot-withheld.png) -->
+![Long Tail Lens — HOLD, verdict withheld on the MOONCAT verified live snapshot](docs/screenshot-hold.png)
+
+![Long Tail Lens — Agent Trace branching across three CoinGecko on-chain endpoints](docs/screenshot-trace.png)
+
+![Long Tail Lens — static BYOK architecture, no shared key and no server proxy](docs/screenshot-architecture.png)
+
+*Demo stills from the submission video; MOONCAT figures are a verified live
+snapshot fetched 2026-12-12T07:09Z.*
 
 ## The problem
 
@@ -68,7 +71,7 @@ safety score and not a recommendation. Every memo carries its source line:
 `Data: CoinGecko Onchain API (Solana)` with the fetch time for live runs, or a
 clear **FICTIONAL sample fixture** label for the built-in samples.
 
-## How CoinGecko data is used
+## How CoinGecko API is used
 
 Base URL (Analyst plan): `https://pro-api.coingecko.com/api/v3`
 Auth header: `x-cg-pro-api-key: <key>`
@@ -89,6 +92,22 @@ Notes from the official docs (docs.coingecko.com):
   `gt_verified` is true. Unverified market cap returns `null`.
 - Analyst-and-above plans use the Pro base URL with the `x-cg-pro-api-key` header;
   the free Demo plan uses `api.coingecko.com` with `x-cg-demo-api-key`.
+
+## How Solana is used
+
+Long Tail Lens is built specifically for the Solana long tail: tokens that trade
+only in Solana DEX pools and may never reach a centralized listing.
+
+- Every lookup is scoped to Solana: pool search passes `network=solana`, and
+  token data is read from `/onchain/networks/solana/tokens/{mint}` using the
+  token's Solana mint address.
+- The risk rules are Solana-pool aware: pool age, reserve depth across Solana
+  pools, top-10 holder concentration, and Solana token controls (mint
+  authority, freeze authority) decide whether the agent deep-checks, issues a
+  verdict, or withholds it.
+- It is read-only with respect to Solana: no wallet connection, no signing, no
+  transactions, no trading. Solana is the data surface under investigation,
+  never a place the agent acts.
 
 ## Run it
 
@@ -168,7 +187,8 @@ fetch time, and the generated memo) is recorded in
 - `VERIFICATION.md` — live verification record (token, fields, thresholds, time)
 - `examples/live-memo-snapshot.md` — memo generated from live data (snapshot;
   also embedded in the app as the Verified Live Snapshot)
-- `docs/screenshot-*.png` — TODO: UI screenshots (verdict issued / withheld / snapshot)
+- `docs/screenshot-hold.png` / `docs/screenshot-trace.png` /
+  `docs/screenshot-architecture.png` — demo stills from the submission video
 - `.env.example` — key placeholder for local tooling only (demo does not read it)
 - `DEMO_SCRIPT.md` — 3-minute demo video outline
 
