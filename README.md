@@ -1,7 +1,7 @@
 # Long Tail Lens — Token Due-Diligence Memo Agent
 > AI agent that produces token due-diligence memos using CoinGecko on-chain data.
 - **Live Demo:** https://xiazens.github.io/long-tail-lens/ (no key needed)
-- **Demo video (3 min):** TODO — link added at submission
+- **Demo video (3 min):** https://youtu.be/4LyaCEvjXQE
 - **Try it key-less:** Samples A–C (fictional) + **Verified Live Snapshot** (real MOONCAT data, fetched 2026-12-12T07:09Z, verdict withheld)
 - **Live mode:** bring your own CoinGecko Analyst key (BYOK, tab session only) — browser calls the API directly, no proxy
 - **APIs used:** `GET /onchain/search/pools` · `GET /onchain/networks/solana/tokens/{address}?include=top_pools` · `GET /onchain/networks/solana/tokens/{address}/info`
