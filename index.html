@@ -106,8 +106,11 @@
         <code>GET /onchain/networks/solana/tokens/{address}/info</code>
         (GT Score, holder distribution, mint/freeze authority).</p></div>
       <div><h3>It branches, then explains itself</h3><p>What the agent finds decides what it checks
-        next: high holder concentration triggers a wallet-identity check (concentration
-        <i>observed</i> vs. identity <i>unconfirmed</i> are reported separately); unknown token
+        next: in live mode, high holder concentration triggers an extra read-only
+        top-traders lookup with address labels, and the memo reports what that call
+        actually returned (concentration <i>observed</i> vs. identity <i>unconfirmed</i>
+        are reported separately; on sample/snapshot data the follow-up is labelled
+        “not run”); unknown token
         controls escalate verification; clean, complete data ends the investigation with no
         further lookups. Every step is in the memo's agent log, with its reason.</p></div>
       <div><h3>Unknowns stay unknown — and can block a verdict</h3><p>Missing fields are never
@@ -119,7 +122,9 @@
 </main>
 
 <footer>
-  <p>Built for the CoinGecko API × Superteam “Long Tail” hackathon. Data: CoinGecko Onchain API (Solana) — GeckoTerminal on-chain data. Sample tokens are fictional and labelled as such.
+  <p>Built for the CoinGecko API × Superteam “Long Tail” hackathon.
+  On-chain data powered by <a href="https://www.geckoterminal.com" target="_blank" rel="noopener noreferrer">GeckoTerminal</a>
+  (CoinGecko Onchain API, Solana). Sample tokens are fictional and labelled as such.
   This tool produces research memos, not financial advice.</p>
 </footer>
 

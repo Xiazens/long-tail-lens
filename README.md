@@ -1,7 +1,7 @@
 # Long Tail Lens — Token Due-Diligence Memo Agent
 > AI agent that produces token due-diligence memos using CoinGecko on-chain data.
 - **Live Demo:** https://xiazens.github.io/long-tail-lens/ (no key needed)
-- **Demo video (3 min):** https://youtu.be/4LyaCEvjXQE
+- **Demo video (3 min):** https://youtu.be/GAJt4mP9uUw
 - **Try it key-less:** Samples A–C (fictional) + **Verified Live Snapshot** (real MOONCAT data, fetched 2026-12-12T07:09Z, verdict withheld)
 - **Live mode:** bring your own CoinGecko Analyst key (BYOK, tab session only) — browser calls the API directly, no proxy
 - **APIs used:** `GET /onchain/search/pools` · `GET /onchain/networks/solana/tokens/{address}?include=top_pools` · `GET /onchain/networks/solana/tokens/{address}/info`
@@ -40,9 +40,13 @@ Paste a token mint (or search by name/symbol). The agent:
 3. **Cross-checks** derived ratios: liquidity vs. market cap/FDV, 24h volume churn
    vs. liquidity, buy/sell balance, pool age, locked liquidity.
 4. **Branches on what it finds** (and logs why):
-   - Top-10 holder share > 35% → deepened holder check. *Concentration observed*
-     and *wallet identity unconfirmed* (CEX / treasury / LP / team?) are reported
-     as two separate facts, never merged into one scary number.
+   - Top-10 holder share > 35% → in live mode the agent actually runs a follow-up
+     top-traders lookup (`GET /onchain/networks/solana/tokens/{address}/top_traders`,
+     address labels included) and reports what that call returned — labelled wallets
+     vs. unlabelled, or the failure reason. On sample/snapshot data no call is made
+     and the trace says “Follow-up Required · Not Run”. *Concentration observed* and
+     *wallet identity unconfirmed* (CEX / treasury / LP / team?) are reported as two
+     separate facts, never merged into one scary number.
    - Mint / freeze / honeypot status unknown → escalated verification; an unknown
      control is an open risk, never a pass.
    - Locked-liquidity % missing → LP-pull risk marked unverifiable.
@@ -81,6 +85,7 @@ Auth header: `x-cg-pro-api-key: <key>`
 | Resolve name/symbol | `GET /onchain/search/pools?query={q}&network=solana&include=base_token,quote_token,dex` | Find pools by token name, symbol or address; take the base token mint |
 | Token + top pool | `GET /onchain/networks/solana/tokens/{address}?include=top_pools` | Price, market cap, FDV, `total_reserve_in_usd` (liquidity across pools), 24h volume; top pool reserve, age, price-change %, buy/sell counts, locked-liquidity % |
 | Security / holders | `GET /onchain/networks/solana/tokens/{address}/info` | GT Score + verified badge, holder count & top-10 distribution, mint/freeze authority, honeypot flag, developer holding, websites/socials |
+| Follow-up (conditional, live only) | `GET /onchain/networks/solana/tokens/{address}/top_traders?traders=10&sort=token_balance_desc&include_address_label=true` | Only when top-10 holder share > 35%: top traders + address labels, so the memo can say which wallets are identified and which remain unconfirmed. Failure is recorded in the memo, never hidden |
 
 Notes from the official docs (docs.coingecko.com):
 
@@ -92,6 +97,12 @@ Notes from the official docs (docs.coingecko.com):
   `gt_verified` is true. Unverified market cap returns `null`.
 - Analyst-and-above plans use the Pro base URL with the `x-cg-pro-api-key` header;
   the free Demo plan uses `api.coingecko.com` with `x-cg-demo-api-key`.
+- Top-traders data is **beta** (Analyst plan and above); labels may be absent, in
+  which case wallet identity stays explicitly unconfirmed.
+
+**Attribution:** On-chain data powered by [GeckoTerminal](https://www.geckoterminal.com).
+The same credit appears next to the metrics in the app and in every exported
+Markdown/JSON memo, per CoinGecko's attribution guide.
 
 ## How Solana is used
 
@@ -103,7 +114,7 @@ only in Solana DEX pools and may never reach a centralized listing.
   token's Solana mint address.
 - The risk rules are Solana-pool aware: pool age, reserve depth across Solana
   pools, top-10 holder concentration, and Solana token controls (mint
-  authority, freeze authority) decide whether the agent deep-checks, issues a
+  authority, freeze authority) decide whether the agent runs a follow-up lookup, issues a
   verdict, or withholds it.
 - It is read-only with respect to Solana: no wallet connection, no signing, no
   transactions, no trading. Solana is the data surface under investigation,
@@ -115,7 +126,8 @@ No build step, no dependencies — static HTML/CSS/JS. You need Python 3 (or any
 static file server) and a browser; Node is only needed for the tests.
 
 ```bash
-cd coingecko-long-tail
+git clone https://github.com/Xiazens/long-tail-lens.git
+cd long-tail-lens
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
@@ -133,7 +145,7 @@ python3 -m http.server 8000
   any Solana mint or search term for a live memo. The key is kept in the tab's
   `sessionStorage` only and sent solely to `pro-api.coingecko.com` as the
   `x-cg-pro-api-key` header.
-- **Tests:** `node --test tests/logic.test.js` (10 tests, no network, no key) —
+- **Tests:** `node --test tests/logic.test.js` (14 tests, no network, no key) —
   including “unknown never becomes safe” and the branching behaviour.
 - **Key handling:** BYOK only — the key field is `type="password"`,
   `autocomplete="off"`, kept in the tab's `sessionStorage`, never placed in the

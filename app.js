@@ -8,10 +8,14 @@
      GET https://pro-api.coingecko.com/api/v3/onchain/search/pools?query=..&network=solana&include=base_token,quote_token,dex
      GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/{address}?include=top_pools
      GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/{address}/info
+     GET https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/{address}/top_traders
+       (conditional follow-up, only when holder concentration triggers it, live mode only)
    Auth header: x-cg-pro-api-key (key supplied by the user in the UI, session only). */
 
 const API_BASE = "https://pro-api.coingecko.com/api/v3";
 const NETWORK = "solana";
+const ATTRIBUTION_TEXT = "On-chain data powered by GeckoTerminal";
+const ATTRIBUTION_URL = "https://www.geckoterminal.com";
 
 /* ---------- Sample fixtures (fictional, for key-less demo) ---------- */
 const SAMPLES = [
@@ -88,11 +92,11 @@ const SNAPSHOT = {
   data: {
     name: "MOONCAT", symbol: "MOONCAT", address: "kBikgzT3saNmJ7fm4zFNEd194z2GDEezZdDZTMHnSbt",
     priceUsd: 0.0000644, marketCapUsd: null, fdvUsd: 64_400,
-    liquidityUsd: 9_100, volume24hUsd: 79_800,
+    liquidityUsd: 9_144.30, volume24hUsd: 79_808.89,
     priceChange: { h1: 0.0, h6: 0.0, h24: 66.0 },
     txns24h: { buys: 446, sells: 813, buyers: null, sellers: null },
     topPool: { name: "MOONCAT / SOL", address: null,
-               reserveUsd: 18_800, createdAt: "2026-12-11T13:09:00Z", lockedLiquidityPct: null },
+               reserveUsd: 18_836.08, createdAt: "2026-12-11T13:09:00Z", lockedLiquidityPct: null },
     gtScore: 41, gtVerified: false, holders: 16, top10Pct: 96.9,
     mintAuthority: "no", freezeAuthority: "no", isHoneypot: "unknown", devHoldingPct: 15.4,
     websites: [], twitter: null,
@@ -259,10 +263,27 @@ function investigate(t, a) {
        "baseline evidence for every later branch decision");
 
   // Branch 1 — holder concentration: observed number vs unconfirmed identity.
+  // In live mode this branch actually runs a follow-up top-traders lookup
+  // (see fetchLiveToken); t.followUp records the call, its result, or its
+  // failure. In sample/snapshot mode no call is made and the log says so.
+  const fu = t.followUp || null;
   if (t.top10Pct !== null && t.top10Pct > 35) {
-    step(`Deepened holder check — top 10 hold ${fmtPct(t.top10Pct)}`,
-         "concentration is observed, but wallet identity (CEX / treasury / LP / team) is " +
-         "unconfirmed, so the agent separates the two instead of treating the number as a verdict");
+    if (fu && fu.status === "run") {
+      step(`Ran follow-up top-trader lookup — top 10 hold ${fmtPct(t.top10Pct)}`,
+           `concentration triggered an extra read-only call (${fu.endpoint}) at ${fu.fetchedAt}. ` +
+           `Result: ${fu.summary} Wallet identity is still reported separately from the ` +
+           `observed concentration number.`);
+    } else if (fu && fu.status === "failed") {
+      step(`Follow-up top-trader lookup failed — top 10 hold ${fmtPct(t.top10Pct)}`,
+           `concentration triggered an extra read-only call (${fu.endpoint}), but it failed: ` +
+           `${fu.error}. Wallet identity therefore remains unconfirmed.`);
+    } else {
+      step(`Holder concentration triggered a follow-up — top 10 hold ${fmtPct(t.top10Pct)}`,
+           "follow-up required · not run in sample/snapshot mode (no live call is made on " +
+           "fixture or frozen data). Concentration is observed, but wallet identity " +
+           "(CEX / treasury / LP / team) is unconfirmed, so the agent separates the two " +
+           "instead of treating the number as a verdict");
+    }
     nextChecks.push("Identify the top-10 wallets on an explorer (CEX, treasury, LP, team, or unknown) — concentration alone does not say who can sell.");
   } else if (t.top10Pct === null) {
     step("Could not assess holder concentration",
@@ -330,10 +351,18 @@ function investigate(t, a) {
       : t.top10Pct === null
         ? { label: "Concentration Unknown", state: "warn" }
         : { label: "Holder Check Closed", state: "done" },
-    (ctlUnknown.length || (t.topPool && (t.topPool.lockedLiquidityPct === null ||
-        t.topPool.lockedLiquidityPct === undefined)))
-      ? { label: "Deep Check", state: "warn" }
-      : { label: "Controls Closed", state: "done" },
+    // The follow-up chip must match what actually happened: a real extra
+    // call in live mode, an honest failure, or "not run" on fixture data.
+    (t.top10Pct !== null && t.top10Pct > 35)
+      ? (fu && fu.status === "run"
+          ? { label: "Deep Check · Top Traders", state: "warn" }
+          : fu && fu.status === "failed"
+            ? { label: "Deep Check Failed", state: "warn" }
+            : { label: "Follow-up Required · Not Run", state: "warn" })
+      : (ctlUnknown.length || (t.topPool && (t.topPool.lockedLiquidityPct === null ||
+            t.topPool.lockedLiquidityPct === undefined)))
+        ? { label: "Follow-up Required · Not Run", state: "warn" }
+        : { label: "Controls Closed", state: "done" },
     verdict.state === "withheld"
       ? { label: "HOLD — Verdict Withheld", state: "hold" }
       : { label: `Verdict · ${a.attention}`, state: "done" }
@@ -350,13 +379,40 @@ function sourceLine(source, generatedAt) {
     return `Data: Verified live snapshot · CoinGecko Onchain API (Solana) · fetched ${source.fetchedAt} · ` +
            `real on-chain data, frozen at fetch time (values will have moved since) · ` +
            `endpoints /onchain/search/pools, /onchain/networks/solana/tokens/{address}?include=top_pools, ` +
-           `/onchain/networks/solana/tokens/{address}/info`;
+           `/onchain/networks/solana/tokens/{address}/info · ` +
+           `${ATTRIBUTION_TEXT} (${ATTRIBUTION_URL})`;
   if (source && source.kind === "live")
     return `Data: CoinGecko Onchain API (Solana) · fetched ${source.fetchedAt || generatedAt} · ` +
            `endpoints /onchain/search/pools, /onchain/networks/solana/tokens/{address}?include=top_pools, ` +
-           `/onchain/networks/solana/tokens/{address}/info`;
+           `/onchain/networks/solana/tokens/{address}/info · ` +
+           `${ATTRIBUTION_TEXT} (${ATTRIBUTION_URL})`;
   return `Data: FICTIONAL sample fixture (not a real token, not live data) · generated ${generatedAt} · ` +
          `same pipeline as live CoinGecko Onchain API (Solana) data`;
+}
+
+/* Where each unknown core field came from: endpoint + fetch time, so a
+   withheld verdict can be audited back to the exact response that lacked it. */
+const UNKNOWN_PROVENANCE = {
+  "DEX liquidity": ["GET /onchain/networks/solana/tokens/{address}?include=top_pools", "total_reserve_in_usd missing/null"],
+  "verified market cap": ["GET /onchain/networks/solana/tokens/{address}?include=top_pools", "market_cap_usd = null (unverified)"],
+  "24h volume": ["GET /onchain/networks/solana/tokens/{address}?include=top_pools", "volume_usd.h24 missing/null"],
+  "holder count": ["GET /onchain/networks/solana/tokens/{address}/info", "holders.count missing/null"],
+  "top-10 holder share": ["GET /onchain/networks/solana/tokens/{address}/info", "holders.distribution_percentage.top_10 missing/null"],
+  "mint authority": ["GET /onchain/networks/solana/tokens/{address}/info", 'mint_authority = "unknown"/absent'],
+  "freeze authority": ["GET /onchain/networks/solana/tokens/{address}/info", 'freeze_authority = "unknown"/absent'],
+  "honeypot check": ["GET /onchain/networks/solana/tokens/{address}/info", 'is_honeypot = "unknown"/absent'],
+  "GT Score": ["GET /onchain/networks/solana/tokens/{address}/info", "gt_score missing/null"],
+  "locked-liquidity %": ["GET /onchain/networks/solana/tokens/{address}?include=top_pools", "top-pool locked_liquidity_percentage absent"]
+};
+function unknownProvenance(unknowns, source, generatedAt) {
+  const when = (source && source.fetchedAt) || generatedAt;
+  const kind = (source && source.kind) || "sample";
+  return unknowns.map((u) => {
+    const [endpoint, field] = UNKNOWN_PROVENANCE[u] || ["(endpoint not mapped)", "field absent"];
+    return { field: u, endpoint, detail: field, fetchedAt: when,
+             note: kind === "sample" ? "fictional fixture value, not a live response" :
+                   kind === "snapshot" ? "verified live snapshot response" : "live response" };
+  });
 }
 
 function buildMemo(t, source) {
@@ -364,6 +420,9 @@ function buildMemo(t, source) {
   const inv = investigate(t, a);
   const generatedAt = new Date().toISOString();
   const src = sourceLine(source, generatedAt);
+  const provenance = unknownProvenance(a.unknowns, source, generatedAt);
+  const provenanceLines = provenance.map(pr =>
+    `Unknown: ${pr.field} — ${pr.endpoint} (${pr.detail}), fetched ${pr.fetchedAt} · ${pr.note}.`);
   const pc = t.priceChange || {}, tx = t.txns24h;
   const rows = [
     ["Price", fmtPrice(t.priceUsd)],
@@ -403,6 +462,7 @@ function buildMemo(t, source) {
     ``,
     `- Network: Solana · Mint: \`${t.address}\``,
     `- ${src}`,
+    `- Attribution: ${ATTRIBUTION_TEXT} — ${ATTRIBUTION_URL}`,
     `- Verdict: **${inv.verdict.headline}**` +
       (inv.verdict.state === "withheld"
         ? ` (flag load so far would be ${a.attention} attention, but no verdict is issued on incomplete data)`
@@ -416,6 +476,10 @@ function buildMemo(t, source) {
     ``, `## Risk flags`, ``,
     ...(a.flags.length ? a.flags.map(f => `- **${f.level.toUpperCase()} — ${f.title}:** ${f.detail}`)
                         : ["- No rule-based flags triggered. That is not proof of safety."]),
+    ...(provenanceLines.length
+      ? [``, `## Unknown fields — source and fetch time`, ``,
+         ...provenanceLines.map(l => `- ${l}`)]
+      : []),
     ``, `## ${inv.verdict.state === "withheld" ? "What would unblock a verdict" : "Verify before acting"}`, ``,
     ...[...inv.verdict.nextChecks, ...a.verify].map(v => `- ${v}`),
     ``, `## Disclaimer`, ``,
@@ -440,11 +504,14 @@ function buildMemo(t, source) {
     <ol class="agent-log">${inv.log.map(e =>
       `<li><b>${esc(e.action)}</b> — ${esc(e.reason)}.</li>`).join("")}</ol>
     <h3 class="section">Key metrics</h3>
+    <p class="attribution">${esc(ATTRIBUTION_TEXT.replace("GeckoTerminal", ""))}<a href="${ATTRIBUTION_URL}" target="_blank" rel="noopener noreferrer">GeckoTerminal</a></p>
     <table>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>
     <h3 class="section">Risk flags</h3>
     ${a.flags.length ? a.flags.map(f =>
       `<div class="flag ${f.level}"><b>${f.level} · ${esc(f.title)}</b><div>${esc(f.detail)}</div></div>`).join("")
       : `<p>No rule-based flags triggered. That is not proof of safety.</p>`}
+    ${provenanceLines.length ? `<h3 class="section">Unknown fields — source and fetch time</h3>
+    <ul>${provenanceLines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
     <h3 class="section">${withheld ? "What would unblock a verdict" : "Verify before acting"}</h3>
     <ul>${[...inv.verdict.nextChecks, ...a.verify].map(v => `<li>${esc(v)}</li>`).join("")}</ul>
     <p class="disclaimer">Generated automatically from CoinGecko on-chain data and fixed risk rules.
@@ -458,12 +525,16 @@ function buildMemo(t, source) {
     source: { kind: (source && source.kind) || "sample",
               provider: "CoinGecko Onchain API (Solana)",
               fetchedAt: (source && source.fetchedAt) || generatedAt,
-              fictional: !source || source.kind === "sample" },
+              fictional: !source || source.kind === "sample",
+              attribution: { text: ATTRIBUTION_TEXT, url: ATTRIBUTION_URL } },
     token: { name: t.name, symbol: t.symbol, network: "solana", mint: t.address },
     verdict: { state: inv.verdict.state, headline: inv.verdict.headline,
                attention: a.attention, reasons: inv.verdict.reasons,
                nextChecks: inv.verdict.nextChecks },
-    coreFields: { known: a.coreKnown, total: a.coreTotal, unknowns: a.unknowns },
+    coreFields: { known: a.coreKnown, total: a.coreTotal, unknowns: a.unknowns,
+                  unknownProvenance: provenance },
+    followUp: t.followUp || { status: "not-run",
+      note: "No follow-up call was made (sample/snapshot data, or concentration did not trigger one)." },
     metrics: {
       priceUsd: t.priceUsd, marketCapUsd: t.marketCapUsd, fdvUsd: t.fdvUsd,
       liquidityUsd: t.liquidityUsd, volume24hUsd: t.volume24hUsd,
@@ -544,6 +615,37 @@ async function resolveMint(query, key) {
   return firstBase.attributes.address;
 }
 
+/* Conditional follow-up: only when holder concentration triggers it, run one
+   extra read-only lookup — top traders with address labels — so the memo can
+   say what the follow-up actually found instead of just naming a "deep check".
+   Failure is recorded, never hidden, and never blocks the memo. */
+async function fetchTopTradersFollowUp(mint, key) {
+  const endpoint = `GET /onchain/networks/${NETWORK}/tokens/{address}/top_traders`;
+  const fetchedAt = new Date().toISOString();
+  try {
+    const res = await cgGet(
+      `/onchain/networks/${NETWORK}/tokens/${mint}/top_traders` +
+      `?traders=10&sort=token_balance_desc&include_address_label=true`, key);
+    const traders = res.data?.attributes?.traders || [];
+    const labeled = traders.filter(x => x.label || x.name || x.type);
+    const types = [...new Set(labeled.map(x => x.type || x.label || x.name))];
+    const summary = traders.length
+      ? `${traders.length} top traders returned (sorted by token balance, beta data); ` +
+        (labeled.length
+          ? `${labeled.length} carry address labels (${types.join(", ")}), the rest are unlabelled — ` +
+            `identity is confirmed only where a label exists.`
+          : `none carry address labels, so wallet identity remains unconfirmed.`)
+      : "the endpoint returned no top traders, so wallet identity remains unconfirmed.";
+    return { status: "run", endpoint, fetchedAt, summary,
+             traders: traders.map(x => ({
+               address: x.address, label: x.label || x.name || null, type: x.type || null,
+               totalBuyUsd: num(x.total_buy_usd), totalSellUsd: num(x.total_sell_usd),
+               explorerUrl: x.explorer_url || null })) };
+  } catch (err) {
+    return { status: "failed", endpoint, fetchedAt, error: err.message, traders: [] };
+  }
+}
+
 async function fetchLiveToken(query, key) {
   setStep("resolve");
   const mint = await resolveMint(query, key);
@@ -553,7 +655,14 @@ async function fetchLiveToken(query, key) {
     cgGet(`/onchain/networks/${NETWORK}/tokens/${mint}/info`, key).catch(() => null)
   ]);
   setStep("check");
-  return normalizeToken(tokenRes, infoRes, mint);
+  const t = normalizeToken(tokenRes, infoRes, mint);
+  // Branch decision made on real data: concentration above the threshold
+  // triggers the follow-up call; anything else makes no extra call.
+  if (t.top10Pct !== null && t.top10Pct > 35) {
+    setStep("branch");
+    t.followUp = await fetchTopTradersFollowUp(mint, key);
+  }
+  return t;
 }
 
 /* Pure normalisation of CoinGecko on-chain responses into the memo model.
@@ -716,5 +825,6 @@ else {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { SAMPLES, SNAPSHOT, analyze, investigate, buildMemo, normalizeToken, sourceLine,
+                     unknownProvenance, ATTRIBUTION_TEXT, ATTRIBUTION_URL,
                      WITHHOLD_UNKNOWN_THRESHOLD };
 }

@@ -88,3 +88,6 @@ footer{max-width:980px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
 .error-panel b{color:var(--warn)}
 .error-panel p{margin:6px 0}
 .error-panel .actions{margin-top:10px;flex-wrap:wrap}
+
+.attribution { font-size: .85rem; opacity: .85; margin: .25rem 0 .75rem; }
+.attribution a { color: inherit; text-decoration: underline; }

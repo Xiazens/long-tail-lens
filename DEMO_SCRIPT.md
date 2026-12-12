@@ -33,11 +33,13 @@ and when the numbers exist but the evidence doesn't, it refuses to conclude.
 ## 0:38–1:20 — Live run + the agent branches
 - Key already set (masked, never shown). Enter a pre-tested real long-tail
   Solana mint and run. Narrate the **Agent Trace** lighting up:
-  Fetch → Cross-check → Concentration Triggered → Deep Check → Verdict/HOLD.
+  Fetch → Cross-check → Concentration Triggered → Deep Check · Top Traders (live) / Follow-up Required · Not Run (snapshot) → Verdict/HOLD.
 - Point at the investigation log: each branch carries its reason. Holder
   concentration *observed* vs. wallet identity *unconfirmed* are two separate
   facts, and the memo keeps them apart.
-- Show the source line: “Data: CoinGecko Onchain API (Solana)” + fetch time,
+- Show the attribution line “On-chain data powered by GeckoTerminal” under
+  every data slide, plus the source line “Data: CoinGecko Onchain API
+  (Solana)” + fetch time,
   and name the three endpoints behind it (`/onchain/search/pools`,
   `/onchain/networks/solana/tokens/{address}?include=top_pools`,
   `/onchain/networks/solana/tokens/{address}/info`).
