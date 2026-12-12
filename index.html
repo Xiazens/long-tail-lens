@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Tail Lens — Token Due-Diligence Memo Agent</title>
+<meta name="description" content="AI agent that produces token due-diligence memos using CoinGecko on-chain data. Read-only. No trading, no wallet connection.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="mark">◐</span> Long Tail Lens</div>
+  <div class="top-meta">
+    <span class="pill">Solana · read-only</span>
+    <span class="pill pill-accent" id="modePill">Sample mode</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">CoinGecko × Superteam “Long Tail” · AI Agents track</p>
+    <h1>Due-diligence memos for long-tail Solana tokens.</h1>
+    <p class="lede">Paste a token mint or search by name. The agent pulls CoinGecko on-chain
+    (GeckoTerminal) data, cross-checks liquidity, activity, holders and token controls,
+    and drafts a structured memo. It is <b>not a safety-score screener</b>: when the data is
+    too thin to support a conclusion, it withholds the verdict, shows exactly which fields
+    are missing, and lists what to verify next.</p>
+    <p class="guardrail">No trading. No wallet connection. No buy/sell calls — evidence and questions only.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="run-heading">
+    <h2 id="run-heading">1 · Choose a token</h2>
+    <div class="samples" id="samples" role="group" aria-label="Sample tokens"></div>
+
+    <form id="lookupForm" class="lookup">
+      <label for="query">Solana token mint address, or a name / symbol to search</label>
+      <div class="lookup-row">
+        <input id="query" type="text" autocomplete="off" spellcheck="false"
+               placeholder="e.g. JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN  ·  or “bonk”">
+        <button type="submit" id="runBtn">Generate memo</button>
+      </div>
+      <p class="hint">Live lookup needs your CoinGecko Analyst API key below. Without a key, the sample tokens above run the full pipeline on fixture data.</p>
+    </form>
+
+    <details class="keybox">
+      <summary>CoinGecko API key (optional, for live data)</summary>
+      <div class="key-row">
+        <input id="apiKey" type="password" autocomplete="off" placeholder="Paste Analyst API key — kept in this tab's session only">
+        <button type="button" id="clearKey" class="ghost">Clear</button>
+      </div>
+      <p class="hint">The key is never written into the code or sent anywhere except
+      <code>pro-api.coingecko.com</code> as the <code>x-cg-pro-api-key</code> header.
+      It lives in <code>sessionStorage</code> for this tab only. For a public deployment,
+      proxy requests server-side instead of exposing a key in the browser.</p>
+    </details>
+
+    <ol class="steps" id="steps" aria-live="polite">
+      <li data-step="resolve">Resolve token</li>
+      <li data-step="fetch">Fetch CoinGecko on-chain data</li>
+      <li data-step="check">Cross-check metrics</li>
+      <li data-step="branch">Decide next checks (branch)</li>
+      <li data-step="flag">Apply risk rules</li>
+      <li data-step="draft">Draft memo</li>
+    </ol>
+    <p class="status" id="status" role="status"></p>
+  </section>
+
+  <section class="panel memo-panel" id="memoPanel" hidden aria-labelledby="memo-heading">
+    <div class="memo-head">
+      <div>
+        <h2 id="memo-heading">2 · Due-diligence memo</h2>
+        <p class="hint" id="memoSource"></p>
+      </div>
+      <div class="actions">
+        <button type="button" id="copyBtn" class="ghost">Copy Markdown</button>
+        <button type="button" id="downloadBtn" class="ghost">Download .md</button>
+      </div>
+    </div>
+    <div id="memoBody"></div>
+  </section>
+
+  <section class="panel method">
+    <h2>How the agent works</h2>
+    <div class="grid">
+      <div><h3>Data</h3><p>CoinGecko on-chain endpoints:
+        <code>GET /onchain/search/pools</code>,
+        <code>GET /onchain/networks/solana/tokens/{address}?include=top_pools</code>, and
+        <code>GET /onchain/networks/solana/tokens/{address}/info</code>
+        (GT Score, holder distribution, mint/freeze authority).</p></div>
+      <div><h3>It branches, then explains itself</h3><p>What the agent finds decides what it checks
+        next: high holder concentration triggers a wallet-identity check (concentration
+        <i>observed</i> vs. identity <i>unconfirmed</i> are reported separately); unknown token
+        controls escalate verification; clean, complete data ends the investigation with no
+        further lookups. Every step is in the memo's agent log, with its reason.</p></div>
+      <div><h3>Unknowns stay unknown — and can block a verdict</h3><p>Missing fields are never
+        guessed and never count as “safe”. If 3 or more of the 10 core fields are unknown
+        (or liquidity itself is unreadable), the agent <b>withholds its verdict</b> and lists
+        what would unblock one, instead of dressing thin data up as a score.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Built for the CoinGecko API × Superteam “Long Tail” hackathon. Data: CoinGecko Onchain API (Solana) — GeckoTerminal on-chain data. Sample tokens are fictional and labelled as such.
+  This tool produces research memos, not financial advice.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
