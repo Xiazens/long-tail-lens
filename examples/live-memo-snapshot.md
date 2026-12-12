@@ -1,11 +1,13 @@
 <!-- Live snapshot generated 2026-12-12T07:09:00.946Z by running the app's own buildMemo() on
      CoinGecko Onchain API (Solana) data fetched via the local connector helper.
-     Values are a point-in-time snapshot and will have moved since. Not financial advice. -->
+     Values are a point-in-time snapshot and will have moved since. Not financial advice.
+     On-chain data powered by GeckoTerminal (https://www.geckoterminal.com). -->
 
 # Due-Diligence Memo — MOONCAT (MOONCAT)
 
 - Network: Solana · Mint: `kBikgzT3saNmJ7fm4zFNEd194z2GDEezZdDZTMHnSbt`
-- Data: CoinGecko Onchain API (Solana) · fetched 2026-12-12T07:09:00.946Z · endpoints /onchain/search/pools, /onchain/networks/solana/tokens/{address}?include=top_pools, /onchain/networks/solana/tokens/{address}/info
+- Data: Verified live snapshot · CoinGecko Onchain API (Solana) · fetched 2026-12-12T07:09:00.946Z · real on-chain data, frozen at fetch time (values will have moved since) · endpoints /onchain/search/pools, /onchain/networks/solana/tokens/{address}?include=top_pools, /onchain/networks/solana/tokens/{address}/info · On-chain data powered by GeckoTerminal (https://www.geckoterminal.com)
+- Attribution: On-chain data powered by GeckoTerminal — https://www.geckoterminal.com
 - Verdict: **Verdict withheld — insufficient data to conclude** (flag load so far would be High attention, but no verdict is issued on incomplete data)
 
 ## Summary
@@ -14,7 +16,7 @@ MOONCAT (MOONCAT) trades at $0.0000644 with unverified market cap and $64.4K FDV
 ## Agent investigation log
 
 1. **Fetched token, top pool and security data** — baseline evidence for every later branch decision.
-2. **Deepened holder check — top 10 hold 96.9%** — concentration is observed, but wallet identity (CEX / treasury / LP / team) is unconfirmed, so the agent separates the two instead of treating the number as a verdict.
+2. **Holder concentration triggered a follow-up — top 10 hold 96.9%** — follow-up required · not run in sample/snapshot mode (no live call is made on fixture or frozen data). Concentration is observed, but wallet identity (CEX / treasury / LP / team) is unconfirmed, so the agent separates the two instead of treating the number as a verdict.
 3. **Escalated token-control verification — unknown: honeypot check** — an unknown control is treated as an open risk, never as a pass.
 4. **Flagged locked-liquidity as unverifiable** — the API returned no locked-liquidity percentage for the top pool, so LP-pull risk cannot be ruled in or out.
 5. **WITHHELD the verdict** — 3 of 10 core fields are unknown (verified market cap, honeypot check, locked-liquidity %). Numbers exist, but they do not add up to a defensible conclusion yet.
@@ -49,6 +51,12 @@ MOONCAT (MOONCAT) trades at $0.0000644 with unverified market cap and $64.4K FDV
 - **MEDIUM — Middling GT Score:** GT Score is 41/100. Treat metadata and activity signals with caution.
 - **MEDIUM — Notable developer holding:** Developer wallet holds 15.4% of supply — look for vesting/lock evidence.
 - **HIGH — Pool is brand new:** Top pool was created 18h ago — no track record, rug window is wide open.
+
+## Unknown fields — source and fetch time
+
+- Unknown: verified market cap — GET /onchain/networks/solana/tokens/{address}?include=top_pools (market_cap_usd = null (unverified)), fetched 2026-12-12T07:09:00.946Z · verified live snapshot response.
+- Unknown: honeypot check — GET /onchain/networks/solana/tokens/{address}/info (is_honeypot = "unknown"/absent), fetched 2026-12-12T07:09:00.946Z · verified live snapshot response.
+- Unknown: locked-liquidity % — GET /onchain/networks/solana/tokens/{address}?include=top_pools (top-pool locked_liquidity_percentage absent), fetched 2026-12-12T07:09:00.946Z · verified live snapshot response.
 
 ## What would unblock a verdict
 
